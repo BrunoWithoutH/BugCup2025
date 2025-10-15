@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Desafio 3 - BUGCUP 2025</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body>
+    <div id="resultado"></div>
+
+    <button onclick="rolarDadoEComecar()">Rolar dado</button>
+
+    <script>
+      let contadorSorteios = 0;
+
+      function rolarDadoEComecar() {
+        const dado = Math.floor(Math.random() * 6) + 1;
+
+        contadorSorteios += 1;
+
+        const area = document.getElementById("resultado");
+
+        area.innerHTML = `Resultado: ${dado} (rolagem #${contadorSorteios})`;
+      }
+    </script>
+  </body>
+</html>

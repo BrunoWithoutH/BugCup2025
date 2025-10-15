@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Contador de Cliques</title>
+</head>
+<body>
+  <h2>Contador de Cliques</h2>
+  <button onclick="contar()">Clique aqui</button>
+  <p id="resultado">Cliques: 0</p>
+
+  <script>
+    const rsultado = document.querySelector('.resultado p');
+    let contador = 0;
+    function contar() {
+      contador++;
+      resultado.textContent = `Cliques: ${contador}`;
+    }
+  </script>
+</body>
+</html>
+

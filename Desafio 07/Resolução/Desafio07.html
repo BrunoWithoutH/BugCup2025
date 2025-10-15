@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Globo 3D Interativo com Mouse</title>
+<style>
+    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; }
+    canvas { display: block; cursor: grab; }
+    #controls {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.6);
+        padding: 10px;
+        border-radius: 5px;
+    }
+    input { width: 60px; margin-right:5px;}
+</style>
+</head>
+<body>
+<div id="controls">
+    <div>
+        <strong>Ponto A:</strong>
+        Lat: <input id="latA" type="number" value="0"> 
+        Lon: <input id="lonA" type="number" value="0">
+    </div>
+    <div>
+        <strong>Ponto B:</strong>
+        Lat: <input id="latB" type="number" value="45"> 
+        Lon: <input id="lonB" type="number" value="90">
+    </div>
+    <button id="updateBtn">Atualizar</button>
+    <div id="distance"></div>
+</div>
+
+<canvas id="canvas"></canvas>
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+const width = canvas.width;
+const height = canvas.height;
+
+const radius = 200;
+const meridians = 24;
+const parallels = 12;
+
+let angleX = 0;
+let angleY = 0;
+let isDragging = false;
+let lastX = 0;
+let lastY = 0;
+
+// Inputs
+const latAInput = document.getElementById('latA');
+const lonAInput = document.getElementById('lonA');
+const latBInput = document.getElementById('latB');
+const lonBInput = document.getElementById('lonB');
+const updateBtn = document.getElementById('updateBtn');
+const distanceDiv = document.getElementById('distance');
+
+let pointA = {x:0,y:0,z:0};
+let pointB = {x:0,y:0,z:0};
+
+// Funções principais
+function latLonToXYZ(lat, lon, radius){
+    const phi = lat * Math.PI / 180;
+    const theta = lon * Math.PI / 180;
+    const x = radius * Math.cos(phi) * Math.cos(theta);
+    const y = radius * Math.sin(phi);
+    const z = radius * Math.cos(phi) * Math.sin(theta);
+    return {x, y, z};
+}
+
+function sphericalDistance(p1, p2, radius){
+    const dot = p1.x*p2.x + p1.y*p2.y + p1.z*p2.z;
+    const mag1 = Math.sqrt(p1.x**2 + p1.y**2 + p1.z**2);
+    const mag2 = Math.sqrt(p2.x**2 + p2.y**2 + p2.z**2);
+    const angle = Math.acos(dot / (mag1*mag2));
+    return radius * angle;
+}
+
+function slerp(p1, p2, t){
+    const dot = p1.x*p2.x + p1.y*p2.y + p1.z*p2.z;
+    const mag1 = Math.sqrt(p1.x**2 + p1.y**2 + p1.z**2);
+    const mag2 = Math.sqrt(p2.x**2 + p2.y**2 + p2.z**2);
+    const omega = Math.acos(dot / (mag1*mag2));
+    const sinOmega = Math.sin(omega);
+    const k1 = Math.sin((1-t)*omega)/sinOmega;
+    const k2 = Math.sin(t*omega)/sinOmega;
+    return {x: k1*p1.x+k2*p2.x, y: k1*p1.y+k2*p2.y, z: k1*p1.z+k2*p2.z};
+}
+
+function rotate(x, y, z, ax, ay){
+    let cosX = Math.cos(ax), sinX = Math.sin(ax);
+    let y1 = y * cosX - z * sinX;
+    let z1 = y * sinX + z * cosX;
+    let cosY = Math.cos(ay), sinY = Math.sin(ay);
+    let x1 = x * cosY + z1 * sinY;
+    let z2 = -x * sinY + z1 * cosY;
+    return {x: x1, y: y1, z: z2};
+}
+
+function project(x, y, z){
+    const fov = 500;
+    const scale = fov / (fov + z);
+    const px = x*scale + width/2;
+    const py = y*scale + height/2;
+    return {x: px, y: py, scale};
+}
+
+// Atualiza os pontos a partir dos inputs
+function updatePoints(){
+    const latA = parseFloat(latAInput.value);
+    const lonA = parseFloat(lonAInput.value);
+    const latB = parseFloat(latBInput.value);
+    const lonB = parseFloat(lonBInput.value);
+    pointA = latLonToXYZ(latA, lonA, radius);
+    pointB = latLonToXYZ(latB, lonB, radius);
+
+    const dist = sphericalDistance(pointA, pointB, radius);
+    distanceDiv.innerText = `Distância sobre a superfície: ${dist.toFixed(2)}`;
+}
+
+updateBtn.addEventListener('click', updatePoints);
+updatePoints();
+
+// Evento de mouse para arrastar
+canvas.addEventListener('mousedown', e=>{
+    isDragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.style.cursor = 'grabbing';
+});
+canvas.addEventListener('mouseup', e=>{
+    isDragging = false;
+    canvas.style.cursor = 'grab';
+});
+canvas.addEventListener('mouseleave', e=>{
+    isDragging = false;
+    canvas.style.cursor = 'grab';
+});
+canvas.addEventListener('mousemove', e=>{
+    if(isDragging){
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        angleY += dx * 0.01;
+        angleX += dy * 0.01;
+        lastX = e.clientX;
+        lastY = e.clientY;
+    }
+});
+
+// Desenho do globo
+function drawSphere(){
+    ctx.clearRect(0,0,width,height);
+
+    // Paralelos
+    for(let i=0;i<=parallels;i++){
+        let lat = (i/parallels -0.5)*Math.PI;
+        ctx.beginPath();
+        for(let j=0;j<=meridians;j++){
+            let lon = (j/meridians)*2*Math.PI;
+            let x = radius * Math.cos(lat) * Math.cos(lon);
+            let y = radius * Math.sin(lat);
+            let z = radius * Math.cos(lat) * Math.sin(lon);
+            let p = rotate(x,y,z,angleX,angleY);
+            let proj = project(p.x,p.y,p.z);
+            if(j===0) ctx.moveTo(proj.x,proj.y);
+            else ctx.lineTo(proj.x,proj.y);
+        }
+        ctx.strokeStyle='rgba(0,200,255,0.6)';
+        ctx.stroke();
+    }
+
+    // Meridianos
+    for(let j=0;j<=meridians;j++){
+        let lon = (j/meridians)*2*Math.PI;
+        ctx.beginPath();
+        for(let i=0;i<=parallels;i++){
+            let lat = (i/parallels -0.5)*Math.PI;
+            let x = radius * Math.cos(lat) * Math.cos(lon);
+            let y = radius * Math.sin(lat);
+            let z = radius * Math.cos(lat) * Math.sin(lon);
+            let p = rotate(x,y,z,angleX,angleY);
+            let proj = project(p.x,p.y,p.z);
+            if(i===0) ctx.moveTo(proj.x,proj.y);
+            else ctx.lineTo(proj.x,proj.y);
+        }
+        ctx.strokeStyle='rgba(0,255,150,0.6)';
+        ctx.stroke();
+    }
+
+    // Arco entre pontos
+    const steps = 50;
+    const arcPoints = [];
+    for(let i=0;i<=steps;i++){
+        arcPoints.push(slerp(pointA, pointB, i/steps));
+    }
+    ctx.beginPath();
+    for(let i=0;i<arcPoints.length;i++){
+        const p = rotate(arcPoints[i].x,arcPoints[i].y,arcPoints[i].z,angleX,angleY);
+        const proj = project(p.x,p.y,p.z);
+        if(i===0) ctx.moveTo(proj.x,proj.y);
+        else ctx.lineTo(proj.x,proj.y);
+    }
+    ctx.strokeStyle='yellow';
+    ctx.lineWidth=2;
+    ctx.stroke();
+
+    // Marcadores dos pontos
+    [pointA, pointB].forEach(pt=>{
+        const p = rotate(pt.x,pt.y,pt.z,angleX,angleY);
+        const proj = project(p.x,p.y,p.z);
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, 5, 0, Math.PI*2);
+        ctx.fillStyle = 'red';
+        ctx.fill();
+    });
+
+}
+
+function animate(){
+    drawSphere();
+    requestAnimationFrame(animate);
+}
+
+animate();
+
+window.addEventListener('resize',()=>{
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+</body>
+</html>
