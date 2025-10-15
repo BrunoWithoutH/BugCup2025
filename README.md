@@ -1,5 +1,5 @@
 # BugCup2025
-A 11ª edição da BugCup está acontecendo! Neste repositório, estão os desafios da etapa classificatória do torneio, contendo códigos em Html, PHP, Java, JavaScript, Python e C.
+A 11ª edição da BugCup está acontecendo! Neste repositório, estão os desafios da etapa classificatória do torneio, contendo códigos em Html, PHP, Java, JavaScript, Python e C.  
 Equipe: "clonacartao.com"
 
     Capitão: Bruno Evaristo Pinheiro
